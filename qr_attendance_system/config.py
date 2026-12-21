@@ -1,7 +1,7 @@
 # ---------- DATABASE (change DB_PASSWORD to your MySQL root password) ----------
 DB_HOST = "localhost"
 DB_USER = "root"
-DB_PASSWORD = "zaina@3631"
+DB_PASSWORD = ""
 DB_NAME = "qr_attendance"
 
 # ---------- SECURITY ----------
