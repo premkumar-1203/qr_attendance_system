@@ -2,3 +2,4 @@ flask
 werkzeug
 mysql-connector-python
 qrcode[pil]
+gunicorn
