@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% set active_page = 'records' %}
+{% block title %}Attendance Records{% endblock %}
+{% block heading %}Attendance Records{% endblock %}
+{% block content %}
+<section class="panel">
+  {% if sessions %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Class</th><th>Subject</th><th>Present</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td>{{ s.started_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+        <td>{{ s.class_name }}</td>
+        <td>{{ s.subject }}</td>
+        <td>{{ s.present }} / {{ s.total }}</td>
+        <td>{% if s.ended_at %}<span class="badge ended">Ended</span>{% else %}<span class="badge live">Live</span>{% endif %}</td>
+        <td><a href="{{ url_for('edit_attendance', sid=s.session_id) }}">View / edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No sessions yet.</p>{% endif %}
+</section>
+{% endblock %}

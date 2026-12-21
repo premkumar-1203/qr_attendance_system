@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% set active_page = 'scan' %}
+{% block title %}Scan QR{% endblock %}
+{% block heading %}Scan QR{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <p class="muted">Allow camera and location access when your browser asks. You must be inside the classroom.</p>
+  <button id="startBtn" type="button">Open camera and scan</button>
+  <div id="reader"></div>
+  <p id="result" class="result" hidden></p>
+  <div class="upload">
+    <p class="hint">No camera? Upload a screenshot of the QR (useful for testing):</p>
+    <input type="file" id="qrFile" accept="image/*">
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='js/scan.js') }}" data-mark-url="{{ url_for('mark_attendance') }}"></script>
+{% endblock %}

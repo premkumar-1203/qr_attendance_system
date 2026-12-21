@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% set active_page = 'take' %}
+{% block title %}Take Attendance{% endblock %}
+{% block heading %}Take Attendance{% endblock %}
+{% block content %}
+{% if not active %}
+  <section class="panel narrow">
+    <h3>Start a session</h3>
+    {% if classes %}
+    <form method="POST" action="{{ url_for('start_session') }}">
+      <label for="class_id">Class</label>
+      <select id="class_id" name="class_id" required>
+        {% for c in classes %}<option value="{{ c.class_id }}">{{ c.class_name }}</option>{% endfor %}
+      </select>
+      <label for="subject">Subject</label>
+      <input id="subject" type="text" name="subject" placeholder="e.g. Python Programming" maxlength="100" required>
+      <button type="submit">Start and show QR</button>
+    </form>
+    {% else %}
+    <p class="muted">You have no classes yet. Create one first so students can join it.</p>
+    <a class="btn inline" href="{{ url_for('teacher_classes') }}">Create a class</a>
+    {% endif %}
+  </section>
+{% else %}
+  <section class="panel qr-panel" id="qrPanel"
+           data-qr-url="{{ url_for('new_qr', sid=active.session_id) }}"
+           data-status-url="{{ url_for('session_status', sid=active.session_id) }}">
+    <div class="qr-main">
+      <p class="session-line"><strong>{{ active.class_name }}</strong> &middot; {{ active.subject }}</p>
+      <img id="qrImg" alt="Attendance QR code">
+      <p id="timer" class="timer">Generating QR...</p>
+      <p id="count" class="count"></p>
+      <p id="msg" class="flash error" hidden></p>
+      <div class="btn-row">
+        <button type="button" id="newBtn">New QR</button>
+        <button type="button" id="fsBtn" class="secondary">Fullscreen (smart board)</button>
+      </div>
+    </div>
+    <div class="qr-side">
+      <h3>Present now</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>ID</th><th>Name</th><th>Time</th></tr></thead>
+        <tbody id="presentRows"><tr><td colspan="3" class="muted">Waiting for students...</td></tr></tbody>
+      </table></div>
+      <form method="POST" action="{{ url_for('end_session', sid=active.session_id) }}"
+            onsubmit="return confirm('End this attendance session?');">
+        <button type="submit" class="danger">End session</button>
+      </form>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if active %}<script src="{{ url_for('static', filename='js/teacher_qr.js') }}"></script>{% endif %}{% endblock %}

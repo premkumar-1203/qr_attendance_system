@@ -1,0 +1,16 @@
+{% macro stat(color, label, value, note, icon) %}
+<div class="stat {{ color }}">
+  <span class="stat-icon">{{ icon }}</span>
+  <span class="stat-label">{{ label }}</span>
+  <strong class="stat-value">{{ value }}</strong>
+  <span class="stat-note">{{ note }}</span>
+</div>
+{% endmacro %}
+
+{% macro bar(percent, low) %}
+<div class="bar"><span class="{{ 'low' if low else 'ok' }}" style="width: {{ percent }}%"></span></div>
+{% endmacro %}
+
+{% macro badge(status) %}
+<span class="badge {{ status }}">{{ status|capitalize }}</span>
+{% endmacro %}

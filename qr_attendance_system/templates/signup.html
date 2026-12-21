@@ -1,0 +1,46 @@
+{% extends "public.html" %}
+{% block title %}Sign up | AttendSys QR{% endblock %}
+{% block content %}
+<h2>Create your account</h2>
+<form method="POST" autocomplete="off">
+  <div class="role-toggle">
+    <label><input type="radio" name="role" value="student" {{ 'checked' if form.get('role', 'student') == 'student' }}> Student</label>
+    <label><input type="radio" name="role" value="teacher" {{ 'checked' if form.get('role') == 'teacher' }}> Teacher</label>
+  </div>
+
+  <label for="name">Full name</label>
+  <input id="name" type="text" name="name" value="{{ form.get('name', '') }}" required>
+
+  <label for="user_id">Your ID (used to log in)</label>
+  <input id="user_id" type="text" name="user_id" value="{{ form.get('user_id', '') }}"
+         placeholder="e.g. S2301 or T101" required>
+
+  <div id="studentFields">
+    <label for="class_id">Your class</label>
+    <select id="class_id" name="class_id">
+      <option value="">Select class</option>
+      {% for c in classes %}
+        <option value="{{ c.class_id }}" {{ 'selected' if form.get('class_id') == c.class_id|string }}>{{ c.class_name }} ({{ c.teacher_name }})</option>
+      {% endfor %}
+    </select>
+    {% if not classes %}<p class="hint">No classes yet. A teacher must sign up and create a class first.</p>{% endif %}
+  </div>
+
+  <div id="teacherFields" hidden>
+    <label for="teacher_code">Teacher registration code</label>
+    <input id="teacher_code" type="password" name="teacher_code" placeholder="Given by your institution">
+  </div>
+
+  <label for="password">Password (min 6 characters)</label>
+  <input id="password" type="password" name="password" required>
+
+  <label for="confirm">Confirm password</label>
+  <input id="confirm" type="password" name="confirm" required>
+
+  <button type="submit">Sign up</button>
+</form>
+<p class="switch">Already registered?
+  <a href="{{ url_for('student_login') }}">Student login</a> |
+  <a href="{{ url_for('teacher_login') }}">Teacher login</a></p>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/signup.js') }}"></script>{% endblock %}

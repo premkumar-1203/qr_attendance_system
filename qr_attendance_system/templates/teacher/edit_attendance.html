@@ -1,0 +1,62 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import badge %}
+{% set active_page = 'records' %}
+{% block title %}Edit Attendance{% endblock %}
+{% block heading %}{{ s.class_name }} &middot; {{ s.subject }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <p class="muted">{{ s.started_at.strftime('%d %b %Y, %I:%M %p') }} &middot;
+      Present {{ present }} / {{ students|length }}
+      {% if not s.ended_at %}&middot; <span class="badge live">Live</span>{% endif %}</p>
+    <a href="{{ url_for('teacher_records') }}">Back to records</a>
+  </div>
+  {% if students %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Source</th><th>Change (reason required)</th></tr></thead>
+    <tbody>
+    {% for u in students %}
+      <tr>
+        <td>{{ u.user_id }}</td>
+        <td>{{ u.name }}</td>
+        <td>{{ badge(u.status) }}</td>
+        <td>{{ u.marked_by }}</td>
+        <td>
+          <form method="POST" action="{{ url_for('save_edit', sid=s.session_id) }}" class="inline-form">
+            <input type="hidden" name="student_id" value="{{ u.user_id }}">
+            <input type="hidden" name="new_status" value="{{ 'absent' if u.status == 'present' else 'present' }}">
+            <input type="text" name="reason" list="reasons" placeholder="Reason" maxlength="255" required>
+            <button type="submit" class="{{ 'danger' if u.status == 'present' else 'success' }} small">
+              Mark {{ 'absent' if u.status == 'present' else 'present' }}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <datalist id="reasons">
+    <option value="Missed attendance">
+    <option value="Disciplinary action">
+    <option value="Left class early">
+    <option value="Late entry">
+  </datalist>
+  {% else %}<p class="muted">No students in this class yet.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h3>Change history</h3></div>
+  {% if log %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Student</th><th>Change</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for e in log %}
+      <tr><td>{{ e.edited_at.strftime('%d %b, %I:%M %p') }}</td>
+          <td>{{ e.name }} ({{ e.user_id }})</td>
+          <td>{{ e.old_status|capitalize }} &rarr; {{ e.new_status|capitalize }}</td>
+          <td>{{ e.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No changes made for this session.</p>{% endif %}
+</section>
+{% endblock %}

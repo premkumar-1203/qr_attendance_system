@@ -1,0 +1,20 @@
+{% extends "public.html" %}
+{% block title %}{{ role|capitalize }} login | AttendSys QR{% endblock %}
+{% block content %}
+<h2>{{ role|capitalize }} login</h2>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+<form method="POST">
+  <label for="user_id">{{ role|capitalize }} ID</label>
+  <input id="user_id" type="text" name="user_id" required autofocus>
+  <label for="password">Password</label>
+  <input id="password" type="password" name="password" required>
+  <input type="hidden" name="device_id" id="device_id">
+  <button type="submit">Login</button>
+</form>
+<p class="switch">
+  New here? <a href="{{ url_for('signup') }}">Sign up</a> |
+  {% if role == 'teacher' %}<a href="{{ url_for('student_login') }}">Student login</a>
+  {% else %}<a href="{{ url_for('teacher_login') }}">Teacher login</a>{% endif %}
+</p>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/device.js') }}"></script>{% endblock %}

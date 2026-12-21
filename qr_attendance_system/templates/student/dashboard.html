@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import stat, badge %}
+{% set active_page = 'dashboard' %}
+{% block title %}Student Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block content %}
+<section class="banner">
+  <h2>Today's Overview</h2>
+  <p>{{ today }}{% if cls %} &middot; {{ cls.class_name }} &middot; Teacher: {{ cls.teacher_name }}{% endif %}</p>
+</section>
+
+{% if low %}
+<div class="flash error">Your attendance is below {{ min_pct }}%. Attend the next classes to stay eligible.</div>
+{% endif %}
+
+<section class="cards">
+  {{ stat('blue', 'Attendance Rate', percent ~ '%', present ~ ' of ' ~ total ~ ' classes', '📈') }}
+  {{ stat('green', 'Present', present, 'Classes attended', '✅') }}
+  {{ stat('red', 'Absent', absent, 'Classes missed', '❌') }}
+  {{ stat('purple', 'Total Classes', total, 'Sessions held so far', '📋') }}
+  {{ stat('orange', "Today's Classes", today_count, 'Sessions held today', '🗓️') }}
+  {{ stat('teal', 'Status', 'Low' if low else 'Good', 'Minimum is ' ~ min_pct ~ '%', '🎯') }}
+</section>
+
+<a class="btn inline big" href="{{ url_for('student_scan') }}">Scan QR to mark attendance</a>
+
+<section class="panel">
+  <div class="panel-head"><h3>Recent classes</h3>
+    <a href="{{ url_for('student_attendance') }}">View all</a></div>
+  {% if recent %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in recent %}
+      <tr><td>{{ r.started_at.strftime('%d %b, %I:%M %p') }}</td><td>{{ r.subject }}</td>
+          <td>{{ badge(r.status) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No classes yet. They will appear here once your teacher starts attendance.</p>{% endif %}
+</section>
+{% endblock %}

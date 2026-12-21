@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import bar %}
+{% set active_page = 'students' %}
+{% block title %}Students &amp; Reports{% endblock %}
+{% block heading %}Students &amp; Reports{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h3>Attendance by student</h3>
+    {% if students %}<a class="btn inline small" href="{{ url_for('students_csv') }}">Download CSV</a>{% endif %}
+  </div>
+  {% if students %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>ID</th><th>Name</th><th>Class</th><th>Present</th><th>Attendance</th></tr></thead>
+    <tbody>
+    {% for s in students %}
+      <tr>
+        <td>{{ s.user_id }}</td><td>{{ s.name }}</td><td>{{ s.class_name }}</td>
+        <td>{{ s.present }} / {{ s.total }}</td>
+        <td>{{ s.percent }}% {% if s.low %}<span class="badge absent">Low</span>{% endif %}
+            {{ bar(s.percent, s.low) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No students have joined your classes yet.</p>{% endif %}
+</section>
+{% endblock %}

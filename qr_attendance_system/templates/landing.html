@@ -1,0 +1,9 @@
+{% extends "public.html" %}
+{% block title %}Welcome | AttendSys QR{% endblock %}
+{% block content %}
+<h2>Smart QR attendance</h2>
+<p class="muted">Scan the class QR, be in the classroom, and your attendance is marked in seconds.</p>
+<a class="btn" href="{{ url_for('signup') }}">Create an account</a>
+<a class="btn secondary" href="{{ url_for('student_login') }}">Student login</a>
+<a class="btn secondary" href="{{ url_for('teacher_login') }}">Teacher login</a>
+{% endblock %}

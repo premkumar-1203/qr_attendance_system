@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import badge, bar %}
+{% set active_page = 'attendance' %}
+{% block title %}My Attendance{% endblock %}
+{% block heading %}My Attendance{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head"><h3>By subject</h3></div>
+  {% if subjects %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Subject</th><th>Present</th><th>Attendance</th></tr></thead>
+    <tbody>
+    {% for d in subjects %}
+      <tr><td>{{ d.subject }}</td><td>{{ d.present }} / {{ d.total }}</td>
+          <td>{{ d.percent }}% {% if d.low %}<span class="badge absent">Low</span>{% endif %}
+              {{ bar(d.percent, d.low) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No classes yet.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h3>All classes</h3></div>
+  {% if records %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Subject</th><th>Status</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+      <tr>
+        <td>{{ r.started_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+        <td>{{ r.subject }}</td>
+        <td>{{ badge(r.status) }}</td>
+        <td>{% if r.marked_by == 'Teacher' and r.reason %}Changed by teacher: {{ r.reason }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No classes yet.</p>{% endif %}
+</section>
+{% endblock %}

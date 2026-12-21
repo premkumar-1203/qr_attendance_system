@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% set active_page = 'classes' %}
+{% block title %}My Classes{% endblock %}
+{% block heading %}My Classes{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h3>Create a class</h3>
+  <form method="POST" class="loc-form">
+    <label for="class_name">Class name</label>
+    <input id="class_name" type="text" name="class_name" placeholder="e.g. BCA-2A" maxlength="50" required>
+    <div class="grid3">
+      <div><label>Latitude</label><input type="text" name="latitude" class="lat" inputmode="decimal" required></div>
+      <div><label>Longitude</label><input type="text" name="longitude" class="lng" inputmode="decimal" required></div>
+      <div><label>Radius (m)</label><input type="number" name="radius_m" value="50" min="10" max="5000" required></div>
+    </div>
+    <button type="button" class="secondary use-location">Use my current location</button>
+    <p class="hint loc-status"></p>
+    <button type="submit">Create class</button>
+  </form>
+  <p class="hint">Stand inside the classroom and use "Use my current location". It works on localhost or HTTPS; otherwise type the coordinates from Google Maps.</p>
+</section>
+
+{% for c in classes %}
+<section class="panel">
+  <div class="panel-head"><h3>{{ c.class_name }}</h3><span class="muted">{{ c.students }} student(s)</span></div>
+  <form method="POST" action="{{ url_for('update_location', cid=c.class_id) }}" class="loc-form">
+    <div class="grid3">
+      <div><label>Latitude</label><input type="text" name="latitude" class="lat" value="{{ '%.7f'|format(c.latitude) }}" required></div>
+      <div><label>Longitude</label><input type="text" name="longitude" class="lng" value="{{ '%.7f'|format(c.longitude) }}" required></div>
+      <div><label>Radius (m)</label><input type="number" name="radius_m" value="{{ c.radius_m }}" min="10" max="5000" required></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="secondary use-location">Use my current location</button>
+      <button type="submit">Save location</button>
+    </div>
+    <p class="hint loc-status"></p>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/classes.js') }}"></script>{% endblock %}
