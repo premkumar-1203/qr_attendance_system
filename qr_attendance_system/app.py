@@ -8,22 +8,29 @@ import secrets
 from datetime import datetime, timedelta
 from functools import wraps
 
-import mysql.connector
+import psycopg
 import qrcode
+
 from flask import (
     Flask, Response, abort, flash, jsonify, redirect,
     render_template, request, session, url_for
 )
-from werkzeug.security import check_password_hash, generate_password_hash
+
+from werkzeug.security import (
+    check_password_hash,
+    generate_password_hash
+)
 
 import config
 from db import execute, query
+
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,20}$")
-IntegrityError = mysql.connector.errors.IntegrityError
+
+IntegrityError = psycopg.IntegrityError
 
 
 # ============================================================
@@ -31,30 +38,44 @@ IntegrityError = mysql.connector.errors.IntegrityError
 # ============================================================
 
 def login_required(role):
+
     def decorator(f):
+
         @wraps(f)
         def wrapper(*args, **kwargs):
+
             if session.get("role") != role:
                 return redirect(url_for(f"{role}_login"))
+
             return f(*args, **kwargs)
+
         return wrapper
+
     return decorator
 
 
 def make_qr_data_uri(text):
+
     img = qrcode.make(text, box_size=10, border=2)
+
     buf = io.BytesIO()
+
     img.save(buf, format="PNG")
+
     return "data:image/png;base64," + base64.b64encode(
         buf.getvalue()
     ).decode()
 
 
 def haversine_m(lat1, lon1, lat2, lon2):
+
     """Distance between two GPS points in metres."""
+
     R = 6371000
+
     p1 = math.radians(lat1)
     p2 = math.radians(lat2)
+
     dp = p2 - p1
     dl = math.radians(lon2 - lon1)
 
@@ -68,11 +89,13 @@ def haversine_m(lat1, lon1, lat2, lon2):
 
 
 def pct(present, total):
+
     return round(100 * present / total) if total else 0
 
 
 @app.context_processor
 def inject_globals():
+
     return dict(
         current_name=session.get("name"),
         current_role=session.get("role"),
@@ -88,6 +111,7 @@ def inject_globals():
 
 @app.route("/")
 def home():
+
     role = session.get("role")
 
     if role:
@@ -100,7 +124,10 @@ def home():
 def signup():
 
     classes = query("""
-        SELECT c.class_id, c.class_name, t.name AS teacher_name
+        SELECT
+            c.class_id,
+            c.class_name,
+            t.name AS teacher_name
         FROM classes c
         JOIN users t ON t.user_id = c.teacher_id
         ORDER BY c.class_name
@@ -125,24 +152,30 @@ def signup():
         error = None
 
         if role not in ("teacher", "student"):
+
             error = "Please choose Teacher or Student."
 
         elif not name or len(name) > 100:
+
             error = "Please enter your name."
 
         elif not ID_PATTERN.match(user_id):
+
             error = (
                 "ID must be 3-20 characters: "
                 "letters, numbers, dot, dash or underscore."
             )
 
         elif len(password) < 6:
+
             error = "Password must be at least 6 characters."
 
         elif password != form.get("confirm", ""):
+
             error = "Passwords do not match."
 
         elif role == "student" and class_id not in valid_class_ids:
+
             error = (
                 "Please select your class. "
                 "Ask your teacher to create it first."
@@ -153,12 +186,15 @@ def signup():
             (user_id,),
             one=True
         ):
+
             error = "This ID is already registered."
 
         if error:
+
             flash(error, "error")
 
         else:
+
             try:
 
                 execute("""
@@ -182,10 +218,19 @@ def signup():
                 ))
 
             except IntegrityError:
-                flash("This ID is already registered.", "error")
+
+                flash(
+                    "This ID is already registered.",
+                    "error"
+                )
 
             else:
-                flash("Account created. Please log in.", "success")
+
+                flash(
+                    "Account created. Please log in.",
+                    "success"
+                )
+
                 return redirect(url_for(f"{role}_login"))
 
     return render_template(
@@ -201,29 +246,49 @@ def signup():
 
 def try_login(expected_role):
 
-    user_id = request.form.get("user_id", "").strip()
-    password = request.form.get("password", "")
-    device_id = request.form.get("device_id", "").strip()
+    user_id = request.form.get(
+        "user_id", ""
+    ).strip()
+
+    password = request.form.get(
+        "password", ""
+    )
+
+    device_id = request.form.get(
+        "device_id", ""
+    ).strip()
 
     now = datetime.now()
+
     generic = "Invalid ID or password."
 
     if not user_id or not password:
+
         return "Please enter your ID and password."
 
     if expected_role == "student" and not device_id:
-        return "Device check failed. Turn on JavaScript and reload."
+
+        return (
+            "Device check failed. "
+            "Turn on JavaScript and reload."
+        )
 
     user = query(
-        "SELECT * FROM users WHERE user_id=%s AND role=%s",
+        """
+        SELECT *
+        FROM users
+        WHERE user_id=%s AND role=%s
+        """,
         (user_id, expected_role),
         one=True
     )
 
     if not user:
+
         return generic
 
     if user["locked_until"] and user["locked_until"] > now:
+
         secs = int(
             (user["locked_until"] - now).total_seconds()
         )
@@ -233,7 +298,10 @@ def try_login(expected_role):
             f"{secs // 60 + 1} minute(s)."
         )
 
-    if not check_password_hash(user["password_hash"], password):
+    if not check_password_hash(
+        user["password_hash"],
+        password
+    ):
 
         attempts = user["failed_attempts"] + 1
 
@@ -241,10 +309,13 @@ def try_login(expected_role):
 
             execute("""
                 UPDATE users
-                SET failed_attempts=0, locked_until=%s
+                SET failed_attempts=0,
+                    locked_until=%s
                 WHERE user_id=%s
             """, (
-                now + timedelta(minutes=config.LOCK_MINUTES),
+                now + timedelta(
+                    minutes=config.LOCK_MINUTES
+                ),
                 user["user_id"]
             ))
 
@@ -264,7 +335,11 @@ def try_login(expected_role):
     if expected_role == "student":
 
         dev = query(
-            "SELECT * FROM device_logins WHERE device_id=%s",
+            """
+            SELECT *
+            FROM device_logins
+            WHERE device_id=%s
+            """,
             (device_id,),
             one=True
         )
@@ -275,6 +350,7 @@ def try_login(expected_role):
                 dev["active_user_id"]
                 and dev["active_user_id"] != user["user_id"]
             ):
+
                 return (
                     "Another account is already logged in "
                     "on this device."
@@ -316,7 +392,10 @@ def try_login(expected_role):
 
             execute("""
                 INSERT INTO device_logins
-                (device_id, active_user_id)
+                (
+                    device_id,
+                    active_user_id
+                )
                 VALUES (%s, %s)
             """, (
                 device_id,
@@ -325,7 +404,8 @@ def try_login(expected_role):
 
     execute("""
         UPDATE users
-        SET failed_attempts=0, locked_until=NULL
+        SET failed_attempts=0,
+            locked_until=NULL
         WHERE user_id=%s
     """, (user["user_id"],))
 
@@ -342,7 +422,10 @@ def try_login(expected_role):
 def handle_login(role):
 
     if session.get("role") == role:
-        return redirect(url_for(f"{role}_dashboard"))
+
+        return redirect(
+            url_for(f"{role}_dashboard")
+        )
 
     error = None
 
@@ -351,7 +434,10 @@ def handle_login(role):
         error = try_login(role)
 
         if not error:
-            return redirect(url_for(f"{role}_dashboard"))
+
+            return redirect(
+                url_for(f"{role}_dashboard")
+            )
 
     return render_template(
         "login.html",
@@ -362,11 +448,13 @@ def handle_login(role):
 
 @app.route("/teacher/login", methods=["GET", "POST"])
 def teacher_login():
+
     return handle_login("teacher")
 
 
 @app.route("/student/login", methods=["GET", "POST"])
 def student_login():
+
     return handle_login("student")
 
 
@@ -380,7 +468,8 @@ def logout():
 
         execute("""
             UPDATE device_logins
-            SET active_user_id=NULL, last_logout_time=%s
+            SET active_user_id=NULL,
+                last_logout_time=%s
             WHERE device_id=%s
         """, (
             datetime.now(),
@@ -433,6 +522,7 @@ def student_stats_for_teacher(teacher_id):
     for r in rows:
 
         r["total"] = int(r["total"])
+
         r["present"] = min(
             int(r["present"]),
             r["total"]
@@ -484,6 +574,7 @@ def sessions_for_teacher(teacher_id, limit=None):
     """
 
     if limit:
+
         sql += f" LIMIT {int(limit)}"
 
     rows = query(sql, (teacher_id,))
@@ -503,7 +594,9 @@ def sessions_for_teacher(teacher_id, limit=None):
 def get_teacher_session(sid):
 
     return query("""
-        SELECT s.*, c.class_name
+        SELECT
+            s.*,
+            c.class_name
         FROM class_sessions s
         JOIN classes c ON c.class_id = s.class_id
         WHERE s.session_id=%s
@@ -525,13 +618,21 @@ def teacher_dashboard():
     tid = session["user_id"]
 
     n_classes = query(
-        "SELECT COUNT(*) AS c FROM classes WHERE teacher_id=%s",
+        """
+        SELECT COUNT(*) AS c
+        FROM classes
+        WHERE teacher_id=%s
+        """,
         (tid,),
         one=True
     )["c"]
 
     n_sessions = query(
-        "SELECT COUNT(*) AS c FROM class_sessions WHERE teacher_id=%s",
+        """
+        SELECT COUNT(*) AS c
+        FROM class_sessions
+        WHERE teacher_id=%s
+        """,
         (tid,),
         one=True
     )["c"]
@@ -543,7 +644,10 @@ def teacher_dashboard():
         sum(s["total"] for s in students)
     )
 
-    low = [s for s in students if s["low"]]
+    low = [
+        s for s in students
+        if s["low"]
+    ]
 
     active = query("""
         SELECT session_id
@@ -656,7 +760,9 @@ def teacher_classes():
                     "error"
                 )
 
-        return redirect(url_for("teacher_classes"))
+        return redirect(
+            url_for("teacher_classes")
+        )
 
     classes = query("""
         SELECT
@@ -717,6 +823,7 @@ def update_location(cid):
     )
 
     if not owns:
+
         abort(404)
 
     if (
@@ -727,7 +834,10 @@ def update_location(cid):
         or not (10 <= radius <= 5000)
     ):
 
-        flash("Invalid location or radius.", "error")
+        flash(
+            "Invalid location or radius.",
+            "error"
+        )
 
     else:
 
@@ -749,7 +859,9 @@ def update_location(cid):
             "success"
         )
 
-    return redirect(url_for("teacher_classes"))
+    return redirect(
+        url_for("teacher_classes")
+    )
 
 
 # ============================================================
@@ -780,7 +892,9 @@ def take_attendance():
     """, (tid,), one=True)
 
     classes = query("""
-        SELECT class_id, class_name
+        SELECT
+            class_id,
+            class_name
         FROM classes
         WHERE teacher_id=%s
         ORDER BY class_name
@@ -814,7 +928,9 @@ def start_session():
             "error"
         )
 
-        return redirect(url_for("take_attendance"))
+        return redirect(
+            url_for("take_attendance")
+        )
 
     owns = query(
         """
@@ -829,9 +945,14 @@ def start_session():
 
     if not owns:
 
-        flash("Class not found.", "error")
+        flash(
+            "Class not found.",
+            "error"
+        )
 
-        return redirect(url_for("take_attendance"))
+        return redirect(
+            url_for("take_attendance")
+        )
 
     now = datetime.now()
 
@@ -861,7 +982,9 @@ def start_session():
         now
     ))
 
-    return redirect(url_for("take_attendance"))
+    return redirect(
+        url_for("take_attendance")
+    )
 
 
 @app.route(
@@ -883,6 +1006,7 @@ def new_qr(sid):
     ), one=True)
 
     if not s:
+
         return jsonify(
             error="Session not found or already ended"
         ), 404
@@ -947,6 +1071,7 @@ def session_status(sid):
     ), one=True)
 
     if not s:
+
         return jsonify(
             error="Session not found"
         ), 404
@@ -988,6 +1113,7 @@ def session_status(sid):
     remaining = 0
 
     if tok:
+
         remaining = max(
             0,
             int(
@@ -1021,6 +1147,7 @@ def session_status(sid):
 def end_session(sid):
 
     if not get_teacher_session(sid):
+
         abort(404)
 
     execute("""
@@ -1034,7 +1161,8 @@ def end_session(sid):
     ))
 
     flash(
-        "Attendance session ended. You can review or correct it below.",
+        "Attendance session ended. "
+        "You can review or correct it below.",
         "success"
     )
 
@@ -1066,13 +1194,17 @@ def edit_attendance(sid):
     s = get_teacher_session(sid)
 
     if not s:
+
         abort(404)
 
     until = s["ended_at"] or datetime.now()
 
     students = [
         u for u in query("""
-            SELECT user_id, name, created_at
+            SELECT
+                user_id,
+                name,
+                created_at
             FROM users
             WHERE role='student'
             AND class_id=%s
@@ -1090,7 +1222,6 @@ def edit_attendance(sid):
                 status,
                 marked_by,
                 marked_at
-
             FROM attendance
             WHERE session_id=%s
         """, (sid,))
@@ -1153,6 +1284,7 @@ def save_edit(sid):
     s = get_teacher_session(sid)
 
     if not s:
+
         abort(404)
 
     back = redirect(
@@ -1173,7 +1305,11 @@ def save_edit(sid):
 
     if new_status not in ("present", "absent"):
 
-        flash("Invalid status.", "error")
+        flash(
+            "Invalid status.",
+            "error"
+        )
+
         return back
 
     if not reason:
@@ -1208,7 +1344,9 @@ def save_edit(sid):
     now = datetime.now()
 
     a = query("""
-        SELECT attendance_id, status
+        SELECT
+            attendance_id,
+            status
         FROM attendance
         WHERE session_id=%s
         AND student_id=%s
@@ -1229,6 +1367,7 @@ def save_edit(sid):
             return back
 
         old_status = a["status"]
+
         attendance_id = a["attendance_id"]
 
         execute("""
@@ -1266,6 +1405,7 @@ def save_edit(sid):
                 marked_at
             )
             VALUES (%s, %s, 'present', 'Teacher', %s)
+            RETURNING attendance_id
         """, (
             sid,
             student_id,
@@ -1321,6 +1461,7 @@ def teacher_students():
 def students_csv():
 
     out = io.StringIO()
+
     w = csv.writer(out)
 
     w.writerow([
@@ -1373,6 +1514,7 @@ def student_records(student_id):
     """, (student_id,), one=True)
 
     if not me or not me["class_id"]:
+
         return me, []
 
     rows = query("""
@@ -1408,6 +1550,7 @@ def student_records(student_id):
     ))
 
     for r in rows:
+
         r["status"] = r["status"] or "absent"
 
     return me, rows
@@ -1483,6 +1626,7 @@ def student_dashboard():
 @app.route("/student/scan")
 @login_required("student")
 def student_scan():
+
     return render_template("student/scan.html")
 
 
@@ -1507,12 +1651,14 @@ def mark_attendance():
     )
 
     def fail(msg):
+
         return jsonify(
             ok=False,
             message=msg
         ), 400
 
     if not token:
+
         return fail("Invalid QR code.")
 
     if lat is None or lng is None:
@@ -1556,19 +1702,28 @@ def mark_attendance():
     """, (token,), one=True)
 
     if not t:
+
         return fail("Invalid QR code.")
 
     if t["ended_at"]:
-        return fail("This attendance session has ended.")
+
+        return fail(
+            "This attendance session has ended."
+        )
 
     if t["expires_at"] <= now:
 
         return fail(
-            "QR code expired. Ask your teacher to show a new one."
+            "QR code expired. "
+            "Ask your teacher to show a new one."
         )
 
     me = query(
-        "SELECT class_id FROM users WHERE user_id=%s",
+        """
+        SELECT class_id
+        FROM users
+        WHERE user_id=%s
+        """,
         (session["user_id"],),
         one=True
     )
@@ -1618,7 +1773,8 @@ def mark_attendance():
     except IntegrityError:
 
         return fail(
-            "Your attendance for this session is already recorded."
+            "Your attendance for this session "
+            "is already recorded."
         )
 
     return jsonify(
@@ -1655,6 +1811,7 @@ def student_attendance():
         d["total"] += 1
 
         if r["status"] == "present":
+
             d["present"] += 1
 
     for d in subjects.values():

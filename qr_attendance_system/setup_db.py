@@ -1,97 +1,164 @@
-"""Creates the database and all tables. Run once:  python setup_db.py"""
-import mysql.connector
-import config
 
-TABLES = [
-    """CREATE TABLE users (
-        user_id VARCHAR(20) PRIMARY KEY,
-        name VARCHAR(100) NOT NULL,
-        role ENUM('teacher','student') NOT NULL,
-        password_hash VARCHAR(255) NOT NULL,
-        class_id INT NULL,
-        failed_attempts INT NOT NULL DEFAULT 0,
-        locked_until DATETIME NULL,
-        created_at DATETIME NOT NULL
-    )""",
-    """CREATE TABLE classes (
-        class_id INT AUTO_INCREMENT PRIMARY KEY,
-        class_name VARCHAR(50) NOT NULL UNIQUE,
-        teacher_id VARCHAR(20) NOT NULL,
-        latitude DECIMAL(10,7) NOT NULL,
-        longitude DECIMAL(10,7) NOT NULL,
-        radius_m INT NOT NULL DEFAULT 50,
-        FOREIGN KEY (teacher_id) REFERENCES users(user_id)
-    )""",
-    """ALTER TABLE users ADD CONSTRAINT fk_users_class
-        FOREIGN KEY (class_id) REFERENCES classes(class_id)""",
-    """CREATE TABLE device_logins (
-        device_id VARCHAR(64) PRIMARY KEY,
-        active_user_id VARCHAR(20) NULL,
-        last_logout_time DATETIME NULL
-    )""",
-    """CREATE TABLE class_sessions (
-        session_id INT AUTO_INCREMENT PRIMARY KEY,
-        class_id INT NOT NULL,
-        teacher_id VARCHAR(20) NOT NULL,
-        subject VARCHAR(100) NOT NULL,
-        started_at DATETIME NOT NULL,
-        ended_at DATETIME NULL,
-        FOREIGN KEY (class_id) REFERENCES classes(class_id),
-        FOREIGN KEY (teacher_id) REFERENCES users(user_id)
-    )""",
-    """CREATE TABLE qr_tokens (
-        token_id INT AUTO_INCREMENT PRIMARY KEY,
-        session_id INT NOT NULL,
-        token VARCHAR(64) NOT NULL UNIQUE,
-        created_at DATETIME NOT NULL,
-        expires_at DATETIME NOT NULL,
-        FOREIGN KEY (session_id) REFERENCES class_sessions(session_id)
-    )""",
-    """CREATE TABLE attendance (
-        attendance_id INT AUTO_INCREMENT PRIMARY KEY,
-        session_id INT NOT NULL,
-        student_id VARCHAR(20) NOT NULL,
-        status ENUM('present','absent') NOT NULL DEFAULT 'present',
-        marked_by ENUM('QR','Teacher') NOT NULL DEFAULT 'QR',
-        marked_at DATETIME NOT NULL,
-        latitude DECIMAL(10,7) NULL,
-        longitude DECIMAL(10,7) NULL,
-        UNIQUE KEY one_per_session (session_id, student_id),
-        FOREIGN KEY (session_id) REFERENCES class_sessions(session_id),
-        FOREIGN KEY (student_id) REFERENCES users(user_id)
-    )""",
-    """CREATE TABLE attendance_edits (
-        edit_id INT AUTO_INCREMENT PRIMARY KEY,
-        attendance_id INT NOT NULL,
-        teacher_id VARCHAR(20) NOT NULL,
-        old_status VARCHAR(10) NOT NULL,
-        new_status VARCHAR(10) NOT NULL,
-        reason VARCHAR(255) NOT NULL,
-        edited_at DATETIME NOT NULL,
-        FOREIGN KEY (attendance_id) REFERENCES attendance(attendance_id),
-        FOREIGN KEY (teacher_id) REFERENCES users(user_id)
-    )""",
-]
+from db import get_db
 
 
-def main():
-    print(f"This will DELETE the database '{config.DB_NAME}' (if it exists) and create it fresh.")
-    if input("Type YES to continue: ").strip() != "YES":
-        print("Cancelled.")
-        return
-    conn = mysql.connector.connect(host=config.DB_HOST, user=config.DB_USER,
-                                   password=config.DB_PASSWORD)
-    cur = conn.cursor()
-    cur.execute(f"DROP DATABASE IF EXISTS {config.DB_NAME}")
-    cur.execute(f"CREATE DATABASE {config.DB_NAME}")
-    cur.execute(f"USE {config.DB_NAME}")
-    for sql in TABLES:
-        cur.execute(sql)
-    conn.commit()
-    cur.close()
-    conn.close()
-    print("Database and tables created successfully.")
+def create_tables():
+    conn = get_db()
+
+    try:
+        with conn.cursor() as cur:
+
+            # USERS TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id VARCHAR(20) PRIMARY KEY,
+                    name VARCHAR(100) NOT NULL,
+                    role VARCHAR(10) NOT NULL
+                        CHECK (role IN ('teacher', 'student')),
+                    password_hash TEXT NOT NULL,
+                    class_id INTEGER,
+                    failed_attempts INTEGER NOT NULL DEFAULT 0,
+                    locked_until TIMESTAMP NULL,
+                    created_at TIMESTAMP NOT NULL
+                )
+            """)
+
+            # CLASSES TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS classes (
+                    class_id SERIAL PRIMARY KEY,
+                    class_name VARCHAR(50) NOT NULL UNIQUE,
+                    teacher_id VARCHAR(20) NOT NULL
+                        REFERENCES users(user_id),
+                    latitude NUMERIC(10, 7) NOT NULL,
+                    longitude NUMERIC(10, 7) NOT NULL,
+                    radius_m INTEGER NOT NULL DEFAULT 50
+                )
+            """)
+
+            # Add users -> classes foreign key safely
+            cur.execute("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1
+                        FROM pg_constraint
+                        WHERE conname = 'fk_users_class'
+                    ) THEN
+                        ALTER TABLE users
+                        ADD CONSTRAINT fk_users_class
+                        FOREIGN KEY (class_id)
+                        REFERENCES classes(class_id);
+                    END IF;
+                END
+                $$;
+            """)
+
+            # DEVICE LOGINS TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS device_logins (
+                    device_id VARCHAR(64) PRIMARY KEY,
+                    active_user_id VARCHAR(20)
+                        REFERENCES users(user_id),
+                    last_logout_time TIMESTAMP NULL
+                )
+            """)
+
+            # CLASS SESSIONS TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS class_sessions (
+                    session_id SERIAL PRIMARY KEY,
+                    class_id INTEGER NOT NULL
+                        REFERENCES classes(class_id),
+                    teacher_id VARCHAR(20) NOT NULL
+                        REFERENCES users(user_id),
+                    subject VARCHAR(100) NOT NULL,
+                    started_at TIMESTAMP NOT NULL,
+                    ended_at TIMESTAMP NULL
+                )
+            """)
+
+            # QR TOKENS TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS qr_tokens (
+                    token_id SERIAL PRIMARY KEY,
+                    session_id INTEGER NOT NULL
+                        REFERENCES class_sessions(session_id),
+                    token VARCHAR(64) NOT NULL UNIQUE,
+                    created_at TIMESTAMP NOT NULL,
+                    expires_at TIMESTAMP NOT NULL
+                )
+            """)
+
+            # ATTENDANCE TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS attendance (
+                    attendance_id SERIAL PRIMARY KEY,
+                    session_id INTEGER NOT NULL
+                        REFERENCES class_sessions(session_id),
+                    student_id VARCHAR(20) NOT NULL
+                        REFERENCES users(user_id),
+                    status VARCHAR(10) NOT NULL
+                        CHECK (status IN ('present', 'absent')),
+                    marked_by VARCHAR(10) NOT NULL
+                        CHECK (marked_by IN ('QR', 'Teacher')),
+                    marked_at TIMESTAMP NOT NULL,
+                    latitude NUMERIC(10, 7),
+                    longitude NUMERIC(10, 7),
+                    CONSTRAINT unique_session_student
+                        UNIQUE (session_id, student_id)
+                )
+            """)
+
+            # ATTENDANCE EDITS TABLE
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS attendance_edits (
+                    edit_id SERIAL PRIMARY KEY,
+                    attendance_id INTEGER NOT NULL
+                        REFERENCES attendance(attendance_id),
+                    teacher_id VARCHAR(20) NOT NULL
+                        REFERENCES users(user_id),
+                    old_status VARCHAR(10) NOT NULL
+                        CHECK (old_status IN ('present', 'absent')),
+                    new_status VARCHAR(10) NOT NULL
+                        CHECK (new_status IN ('present', 'absent')),
+                    reason VARCHAR(255) NOT NULL,
+                    edited_at TIMESTAMP NOT NULL
+                )
+            """)
+
+            # Useful indexes
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sessions_teacher
+                ON class_sessions(teacher_id)
+            """)
+
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sessions_class
+                ON class_sessions(class_id)
+            """)
+
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_attendance_student
+                ON attendance(student_id)
+            """)
+
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_qr_session
+                ON qr_tokens(session_id)
+            """)
+
+        conn.commit()
+        print("All PostgreSQL tables created successfully!")
+
+    except Exception as e:
+        conn.rollback()
+        print("Database setup failed:", e)
+        raise
+
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":
-    main()
+    create_tables()

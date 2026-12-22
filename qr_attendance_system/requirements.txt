@@ -1,5 +1,6 @@
 flask
 werkzeug
-mysql-connector-python
+psycopg[binary]
 qrcode[pil]
 gunicorn
+
